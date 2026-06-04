@@ -3,11 +3,15 @@ To compile, use `make`
 
 # Running
 After compiling, run using:\
-`./tuyadaemon [OPTION...] DEVICE_ID DEVICE_SECRET PRODUCT_ID`
+`./tuyadaemon [OPTION...]`
 
 options include:
 ```
-  -d, --daemon               Run as daemon (default: 0)
+  -d, --daemon               Run as daemon
+  -i, --device=DEVICE_ID     Device ID (mandatory)
+  -p, --product=PRODUCT_ID   Product ID (mandatory)
+  -s, --secret=DEVICE_SECRET Device Secret (mandatory)
   -?, --help                 Give this help list
       --usage                Give a short usage message
 ```
+
