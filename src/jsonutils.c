@@ -1,27 +1,29 @@
+#include <stdlib.h>
+
 #include "cJSON.h"
 #include "types.h"
 
 void add_networks_to_json(cJSON *json, NetworkInfo *nets, int count)
 {
-    cJSON *names = cJSON_CreateArray();
-    cJSON *ips = cJSON_CreateArray();
-    cJSON *netmasks = cJSON_CreateArray();
-    cJSON *tx_bytes = cJSON_CreateArray();
-    cJSON *rx_bytes = cJSON_CreateArray();
+    cJSON *interfaces = cJSON_CreateArray();
 
     for (int i = 0; i < count; i++) {
-        cJSON_AddItemToArray(names, cJSON_CreateString(nets[i].name));
-        cJSON_AddItemToArray(ips, cJSON_CreateString(nets[i].ip));
-        cJSON_AddItemToArray(netmasks, cJSON_CreateString(nets[i].netmask));
-        cJSON_AddItemToArray(tx_bytes, cJSON_CreateNumber((double)nets[i].tx_bytes));
-        cJSON_AddItemToArray(rx_bytes, cJSON_CreateNumber((double)nets[i].rx_bytes));
+        cJSON *iface_obj = cJSON_CreateObject();
+
+        cJSON_AddStringToObject(iface_obj, "name", nets[i].name);
+        cJSON_AddStringToObject(iface_obj, "ipAddress", nets[i].ip);
+        cJSON_AddStringToObject(iface_obj, "netmask", nets[i].netmask);
+
+        cJSON_AddNumberToObject(iface_obj, "txBytes", (double)nets[i].tx_bytes);
+        cJSON_AddNumberToObject(iface_obj, "rxBytes", (double)nets[i].rx_bytes);
+
+        cJSON_AddItemToArray(interfaces, iface_obj);
     }
 
-    cJSON_AddItemToObject(json, "interfaceNames", names);
-    cJSON_AddItemToObject(json, "ipAddresses", ips);
-    cJSON_AddItemToObject(json, "netmasks", netmasks);
-    cJSON_AddItemToObject(json, "tDataAmounts", tx_bytes);
-    cJSON_AddItemToObject(json, "rDataAmounts", rx_bytes);
+    char *interfaces_str = cJSON_PrintUnformatted(interfaces);
+    cJSON_Delete(interfaces);
+    cJSON_AddStringToObject(json, "interfaces", interfaces_str);
+    free(interfaces_str);
 }
 
 

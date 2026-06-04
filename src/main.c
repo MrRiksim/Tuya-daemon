@@ -9,6 +9,7 @@
 #include "tuyautils.h"
 #include "jsonutils.h"
 #include "logger.h"
+#include "argutils.h"
 
 #define SEND_PERIOD_SEC 60
 #define MAX_INTERFACES 20
@@ -24,52 +25,18 @@ static void sig_handler(int signum) {
 // --- Signal handling ---
 
 // --- argp ---
-struct arguments {
-    char *deviceId;
-    char *deviceSecret;
-    char *productId;
-    int daemon;
-};
-
 static struct argp_option options[] = {
-    {"daemon", 'd', 0, 0, "Run as daemon (default: 0)"},
+    {"device",  'i', "DEVICE_ID",     0, "Device ID"},
+    {"secret",  's', "DEVICE_SECRET", 0, "Device Secret"},
+    {"product", 'p', "PRODUCT_ID",    0, "Product ID"},
+    {"daemon",  'd', 0,               0, "Run as daemon"},
     {0}
 };
-
-static error_t parse_opt(int key, char *arg, struct argp_state *state) {
-    struct arguments *args = state->input;
-
-    switch (key) {
-        case 'd':
-            args->daemon = 1;
-            break;
-
-        case ARGP_KEY_ARG:
-            if (state->arg_num == 0)
-                args->deviceId = arg;
-            else if (state->arg_num == 1)
-                args->deviceSecret = arg;
-            else if (state->arg_num == 2)
-                args->productId = arg;
-            else
-                argp_usage(state);
-            break;
-
-        case ARGP_KEY_END:
-            if (state->arg_num < 3)
-                argp_usage(state);
-            break;
-
-        default:
-            return ARGP_ERR_UNKNOWN;
-    }
-    return 0;
-}
 
 static struct argp argp = {
     options,
     parse_opt,
-    "DEVICE_ID DEVICE_SECRET PRODUCT_ID"
+    0
 };
 // --- argp ---
 
@@ -80,7 +47,7 @@ int main(int argc, char *argv[]) {
 
     log_init("tuya_daemon", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL0);
 
-    struct arguments args = { .daemon = 0 };
+    struct arguments args = {0};
     argp_parse(&argp, argc, argv, 0, 0, &args);
 
     const char *deviceId = args.deviceId;
@@ -128,15 +95,13 @@ int main(int argc, char *argv[]) {
             }
 
             retu = tuyalink_thing_property_report(client, deviceId, json_str);
-            if (!retu) {
+            if (!retu)
                 log_e("Error sending data to Tuya");
-                continue;
-            }
 
             free(json_str);
         }
     } while (!term_flag);
- 
+
     tuya_mqtt_disconnect(client);
     log_i("Daemon closing");
     log_close();

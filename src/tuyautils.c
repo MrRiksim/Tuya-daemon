@@ -15,18 +15,26 @@ void on_disconnect(tuya_mqtt_context_t* context, void* user_data)
 
 void on_message(tuya_mqtt_context_t* context, void* user_data, const tuyalink_message_t* msg)
 {
-    log_i("received message from Tuya: id:%s, type:%d, code:%d", msg->msgid, msg->type, msg->code);
-    
+    if (msg->type != THING_TYPE_ACTION_EXECUTE)
+        return;
+
     char *json_str = msg->data_string;
     cJSON *json = cJSON_Parse(json_str);
     if (!json) {
         log_e("Error parsing message JSON data, message will not be saved.");
         return;
     }
+
+    char *actionName = json->child->next->valuestring;
+    if (!actionName || strcmp(actionName, "saveText"))
+        goto cleanup;
+
+    log_i("Saving message received from Tuya: id:%s, type:%d, code:%d", msg->msgid, msg->type, msg->code);
+    
     char *data = json->child->child->valuestring;
-    if (!json) {
+    if (!data) {
         log_e("Error getting string from message JSON data, message will not be saved.");
-        return;
+        goto cleanup;
     }
 
     char timebuf[32];
@@ -41,10 +49,10 @@ void on_message(tuya_mqtt_context_t* context, void* user_data, const tuyalink_me
     strncat(buf, data, 1024);
 
     ret = append_file("/tmp/tuya_action.log", buf);
-    if (ret < 0) {
+    if (ret < 0)
         log_e("Error appending log file, message will not be saved.");
-        goto cleanup;
-    }
+
+    goto cleanup;
 
 cleanup:
     cJSON_Delete(json);
