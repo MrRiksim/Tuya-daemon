@@ -103,6 +103,7 @@ int main(int argc, char *argv[]) {
     } while (!term_flag);
 
     tuya_mqtt_disconnect(client);
+    tuya_mqtt_deinit(client);
     log_i("Daemon closing");
     log_close();
 
