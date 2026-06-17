@@ -12,9 +12,6 @@
 #include "argutils.h"
 
 #define SEND_PERIOD_SEC 60
-#define MAX_INTERFACES 20
-
-tuya_mqtt_context_t client_instance;
 
 // --- Signal handling ---
 static int term_flag = 0;
@@ -50,10 +47,6 @@ int main(int argc, char *argv[]) {
     struct arguments args = {0};
     argp_parse(&argp, argc, argv, 0, 0, &args);
 
-    const char *deviceId = args.deviceId;
-    const char *deviceSecret = args.deviceSecret;
-    // const char *productId = args.productId;
-
     if (args.daemon) {
         if (daemon(0, 0)) {
             log_e("Failed to create daemon process");
@@ -62,8 +55,8 @@ int main(int argc, char *argv[]) {
         log_i("Daemon process started");
     }
 
-    tuya_mqtt_context_t* client = &client_instance;
-    int ret = tuya_connect(client, deviceId, deviceSecret);
+    tuya_mqtt_context_t client;
+    int ret = tuya_connect(&client, args.deviceId, args.deviceSecret);
     if (ret != 0) {
         log_e("Couldn't connect to tuya, stopping daemon\n");
         return 1;
@@ -72,38 +65,39 @@ int main(int argc, char *argv[]) {
     time_t last_send = 0;
 
     do {
-        tuya_mqtt_loop(client);
+        tuya_mqtt_loop(&client);
 
         time_t now = time(NULL);
 
-        if (now - last_send >= SEND_PERIOD_SEC && !term_flag) {
-            last_send = now;
+        if (now - last_send < SEND_PERIOD_SEC || term_flag)
+            continue;
 
-            MemoryInfo mem;
-            int uptime = 0;
-            NetworkInfo nets[MAX_INTERFACES]; int net_count;
-            float usage;
+        last_send = now;
 
-            int retu = handle_info_gather(&mem, &uptime, &usage, nets, &net_count);
-            if (retu != 0)
-                continue;
+        MemoryInfo mem;
+        int uptime = 0;
+        NetworkInfo nets[MAX_INTERFACES]; int net_count;
+        float usage;
 
-            char *json_str = create_json_string(mem, uptime, nets, net_count, usage);
-            if (!json_str) {
-                log_e("Error creating JSON string");
-                continue;
-            }
+        int retu = handle_info_gather(&mem, &uptime, &usage, nets, &net_count);
+        if (retu != 0)
+            continue;
 
-            retu = tuyalink_thing_property_report(client, deviceId, json_str);
-            if (!retu)
-                log_e("Error sending data to Tuya");
-
-            free(json_str);
+        char *json_str = create_json_string(mem, uptime, nets, net_count, usage);
+        if (!json_str) {
+            log_e("Error creating JSON string");
+            continue;
         }
+
+        retu = tuyalink_thing_property_report(&client, args.deviceId, json_str);
+        if (!retu)
+            log_e("Error sending data to Tuya");
+
+        free(json_str);
     } while (!term_flag);
 
-    tuya_mqtt_disconnect(client);
-    tuya_mqtt_deinit(client);
+    tuya_mqtt_disconnect(&client);
+    tuya_mqtt_deinit(&client);
     log_i("Daemon closing");
     log_close();
 
