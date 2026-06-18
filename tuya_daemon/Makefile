@@ -18,7 +18,11 @@ endef
 
 define Package/tuya_daemon/install
 	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_DIR) $(1)/etc/config
+	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/tuya_daemon $(1)/usr/bin
+	$(INSTALL_CONF) ./files/tuya_daemon.config $(1)/etc/config/tuya_daemon
+	$(INSTALL_BIN) ./files/tuya_daemon.init $(1)/etc/init.d/tuya_daemon
 endef
 
 $(eval $(call BuildPackage,tuya_daemon))
