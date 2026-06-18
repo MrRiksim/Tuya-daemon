@@ -27,3 +27,8 @@ start_service() {
 service_triggers() {
     procd_add_reload_trigger "tuya_daemon"
 }
+
+reload_service() {
+    stop
+    start
+}
