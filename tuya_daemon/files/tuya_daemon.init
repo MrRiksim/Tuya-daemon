@@ -3,13 +3,6 @@
 USE_PROCD=1
 PROG="/usr/bin/tuya_daemon"
 
-# Add custom commands
-EXTRA_COMMANDS="set_device_id set_device_secret set_product_id"
-EXTRA_HELP="        set_device_id <id>          Set Device ID
-        set_device_secret <secret>  Set Device Secret
-        set_product_id <id>         Set Product ID
-"
-
 start_service() {
     config_load tuya_daemon
     config_get enabled tuya_daemon_conf enabled
@@ -31,41 +24,6 @@ start_service() {
     procd_close_instance
 }
 
-set_device_id() {
-    local val="$1"
-
-    if [ -z "$val" ]; then
-        echo "Usage: $0 set_device_id <device_id>"
-        return 1
-    fi
-
-    uci set tuya_daemon.tuya_daemon_conf.device_id="$val"
-    uci commit tuya_daemon
-    echo "Device ID set"
-}
-
-set_device_secret() {
-    local val="$1"
-
-    if [ -z "$val" ]; then
-        echo "Usage: $0 set_device_secret <device_secret>"
-        return 1
-    fi
-
-    uci set tuya_daemon.tuya_daemon_conf.device_secret="$val"
-    uci commit tuya_daemon
-    echo "Device Secret set"
-}
-
-set_product_id() {
-    local val="$1"
-
-    if [ -z "$val" ]; then
-        echo "Usage: $0 set_product_id <product_id>"
-        return 1
-    fi
-
-    uci set tuya_daemon.tuya_daemon_conf.product_id="$val"
-    uci commit tuya_daemon
-    echo "Product ID set"
+service_triggers() {
+    procd_add_reload_trigger "tuya_daemon_conf"
 }
