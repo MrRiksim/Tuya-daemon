@@ -20,12 +20,8 @@ define Package/tuya-iot-core-sdk/description
 endef
 
 CMAKE_OPTIONS += -DCOMPILE_EXAMPLES=OFF
-CMAKE_BINARY_DIR := $(PKG_BUILD_DIR)/build
-MAKE_PATH := build
+CMAKE_BINARY_SUBDIR := build
 
-# define Build/Compile
-#     $(MAKE) -C $(CMAKE_BINARY_DIR)
-# endef
 
 define Build/Install
     # Do nothing so that it wouldn't run 'make install' in root dir
