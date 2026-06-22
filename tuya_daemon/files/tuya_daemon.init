@@ -3,6 +3,9 @@
 USE_PROCD=1
 PROG="/usr/bin/tuya_daemon"
 
+START=98
+STOP=99
+
 start_service() {
     local enabled
 

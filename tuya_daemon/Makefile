@@ -9,7 +9,7 @@ include $(INCLUDE_DIR)/package.mk
 define Package/tuya_daemon
 	CATEGORY:=Base system
 	TITLE:=tuya_daemon
-	DEPENDS:=+tuya-iot-core-sdk +libblobmsg-json +libubox +libubus
+	DEPENDS:=+tuya-iot-core-sdk +libblobmsg-json +libubox +libubus +libuci
 endef
 
 define Package/tuya_daemon/description

@@ -1,5 +1,5 @@
 CFLAGS += -Wall -Werror -pedantic
-LDLIBS := -llink_core -lmiddleware_implementation -lplatform_port -lutils_modules -largp -lubus -lubox -lblobmsg_json
+LDLIBS := -llink_core -lmiddleware_implementation -lplatform_port -lutils_modules -largp -lubus -lubox -lblobmsg_json -luci
 
 SRCS = $(wildcard *.c)
 OBJS = $(SRCS:.c=.o)

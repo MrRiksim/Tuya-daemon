@@ -7,6 +7,7 @@
 #include <arpa/inet.h>
 #include <time.h>
 
+#include <uci.h>
 #include <libubus.h>
 #include <libubox/blobmsg_json.h>
 
@@ -16,68 +17,78 @@
 #include "logger.h"
 #include "ubusutils.h"
 
-int get_net_stats(const char *iface, unsigned long long *rx, unsigned long long *tx)
+int get_network_info(NetworkInfo *list, int max_interfaces, struct ubus_context *ubus)
 {
-    FILE *fp = fopen("/proc/net/dev", "r");
-    if (!fp)
-        return NETFILE_ERR;
 
-    char line[512];
-    while (fgets(line, sizeof(line), fp)) {
-        char name[IFNAMSIZ];
-        unsigned long long rbytes, tbytes;
+    struct uci_context *uci;
+    struct uci_package *pkg;
+    struct uci_element *e;
 
-        sscanf(line, " %[^:]: %llu %*u %*u %*u %*u %*u %*u %*u %llu",
-               name, &rbytes, &tbytes);
+    uint32_t id;
 
-        if (strcmp(name, iface) == 0) {
-            *rx = rbytes;
-            *tx = tbytes;
-            fclose(fp);
-            return 0;
-        }
-    }
-
-    fclose(fp);
-    return NETNOTFOUND_ERR;
-}
-
-int get_network_info(NetworkInfo *list, int max)
-{
-    struct ifaddrs *ifaddr, *ifa;
     int count = 0;
 
-    if (getifaddrs(&ifaddr) == -1)
-        return IFADDR_ERR;
+    uci = uci_alloc_context();
+    if (!uci)
+        return -1;
 
-    for (ifa = ifaddr; ifa != NULL && count < max; ifa = ifa->ifa_next) {
-        if (!ifa->ifa_addr) continue;
-
-        if (ifa->ifa_addr->sa_family == AF_INET &&
-            !(ifa->ifa_flags & IFF_LOOPBACK)) {
-
-            NetworkInfo net;
-            memset(&net, 0, sizeof(net));
-
-            strcpy(net.name, ifa->ifa_name);
-
-            struct sockaddr_in *addr = (struct sockaddr_in *)ifa->ifa_addr;
-            struct sockaddr_in *mask = (struct sockaddr_in *)ifa->ifa_netmask;
-
-            inet_ntop(AF_INET, &addr->sin_addr, net.ip, sizeof(net.ip));
-            inet_ntop(AF_INET, &mask->sin_addr, net.netmask, sizeof(net.netmask));
-
-            int ret = get_net_stats(net.name, &net.rx_bytes, &net.tx_bytes);
-            if (ret < 0) {
-                freeifaddrs(ifaddr);
-                return ret;
-            }
-
-            list[count++] = net;
-        }
+    if (uci_load(uci, "network", &pkg) != UCI_OK) {
+        uci_free_context(uci);
+        return -1;
     }
 
-    freeifaddrs(ifaddr);
+    uci_foreach_element(&pkg->sections, e) {
+        struct uci_section *s = uci_to_section(e);
+
+        if (strcmp(s->type, "interface") != 0)
+            continue;
+
+        if (strcmp(s->e.name, "loopback") == 0)
+            continue;
+
+        if (count >= max_interfaces)
+            break;
+
+        NetworkInfo *info = &list[count];
+        memset(info, 0, sizeof(NetworkInfo));
+
+        char path[128];
+        snprintf(path, sizeof(path), "network.interface.%s", s->e.name);
+
+        if (ubus_lookup_id(ubus, path, &id) != 0)
+            continue;
+
+        IfaceCbData cb = {
+            .info = info,
+            .ctx = ubus
+        };
+
+        ubus_invoke(ubus, id, "status", NULL, ubus_iface_cb, &cb, 3000);
+
+        /* Skip if no device or no IP */
+        if (strlen(info->name) == 0 || strlen(info->ip) == 0)
+            continue;
+
+        /* ---- second ubus call: device stats ---- */
+        char dev_path[] = "network.device";
+
+        if (ubus_lookup_id(ubus, dev_path, &id) == 0) {
+            struct blob_buf b = {0};
+            blob_buf_init(&b, 0);
+
+            blobmsg_add_string(&b, "name", info->name);
+
+            ubus_invoke(ubus, id, "status", b.head, ubus_dev_cb, info, 3000);
+
+            blob_buf_free(&b);
+        }
+
+        count++;
+    }
+
+    uci_unload(uci, pkg);
+    uci_free_context(uci);
+
     return count;
 }
 
@@ -110,7 +121,7 @@ int handle_info_gather(MemoryInfo *mem, int *uptime, CPUInfo *usage, NetworkInfo
     }
 
     
-    *net_count = get_network_info(nets, MAX_INTERFACES);
+    *net_count = get_network_info(nets, MAX_INTERFACES, ctx);
     switch (*net_count) {
     case NETFILE_ERR:
         log_e("Couldn't open file for network data");
@@ -150,4 +161,15 @@ int append_file(const char *file, const char *text)
     fclose(f);
 
     return 0;
+}
+
+void mask_to_string(int mask, char *out)
+{
+    uint32_t m = (mask == 0) ? 0 : (~0U << (32 - mask));
+
+    snprintf(out, INET_ADDRSTRLEN, "%u.%u.%u.%u",
+             (m >> 24) & 0xFF,
+             (m >> 16) & 0xFF,
+             (m >> 8) & 0xFF,
+             m & 0xFF);
 }
