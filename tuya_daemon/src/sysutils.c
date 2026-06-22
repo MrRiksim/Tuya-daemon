@@ -30,11 +30,11 @@ int get_network_info(NetworkInfo *list, int max_interfaces, struct ubus_context 
 
     uci = uci_alloc_context();
     if (!uci)
-        return -1;
+        return UCIALLOC_ERR;
 
     if (uci_load(uci, "network", &pkg) != UCI_OK) {
         uci_free_context(uci);
-        return -1;
+        return UCILOAD_ERR;
     }
 
     uci_foreach_element(&pkg->sections, e) {
@@ -99,7 +99,7 @@ int handle_info_gather(MemoryInfo *mem, int *uptime, CPUInfo *usage, NetworkInfo
     int retu = ubus_lookup_id(ctx, "system", &id);
     if (retu) {
         log_e("Couldn't find system in ubus");  
-        return READMEM_ERR;
+        return SYSUBUS_ERR;
     }
 
     retu = ubus_invoke(ctx, id, "info", NULL, ubus_mem_cb, mem, 3000);
@@ -117,21 +117,18 @@ int handle_info_gather(MemoryInfo *mem, int *uptime, CPUInfo *usage, NetworkInfo
     retu = ubus_invoke(ctx, id, "info", NULL, ubus_cpu_cb, usage, 3000);
     if (retu) {
         log_e("Couldn't get CPU load averages");
-        return READUPT_ERR;
+        return CPUUSAGE_ERR;
     }
 
     
     *net_count = get_network_info(nets, MAX_INTERFACES, ctx);
     switch (*net_count) {
-    case NETFILE_ERR:
-        log_e("Couldn't open file for network data");
-        return NETFILE_ERR;
-    case NETNOTFOUND_ERR:
-        log_e("Failed to locate network for data");
-        return NETNOTFOUND_ERR;
-    case IFADDR_ERR:
-        log_e("Error running getifaddrs()");
-        return IFADDR_ERR;
+    case UCIALLOC_ERR:
+        log_e("Couldn't allocate UCI context");
+        return UCIALLOC_ERR;
+    case UCILOAD_ERR:
+        log_e("Failed to load UCI config");
+        return UCILOAD_ERR;
     }
 
     return 0;

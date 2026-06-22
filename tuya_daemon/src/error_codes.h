@@ -8,9 +8,11 @@ typedef int make_compiler_happy;
 #define NETFILE_ERR -3
 #define NETNOTFOUND_ERR -4
 #define IFADDR_ERR -5
-#define CPUFILE_ERR -6
-#define CPUUSAGE_ERR -7
-#define FILEAPP_ERR -8
-#define TIMESTR_ERR -9
+#define CPUUSAGE_ERR -6
+#define FILEAPP_ERR -7
+#define TIMESTR_ERR -8
+#define SYSUBUS_ERR -9
+#define UCIALLOC_ERR -10
+#define UCILOAD_ERR -11
 
 #endif
