@@ -1,6 +1,7 @@
 #include <argp.h>
 #include <ctype.h>
 #include <string.h>
+#include <stdlib.h>
 
 #include "argutils.h"
 
@@ -42,7 +43,8 @@ error_t parse_opt(int key, char *arg, struct argp_state *state) {
 
         case ARGP_KEY_END:
             if (args->deviceId[0] == '\0' || args->deviceSecret[0] == '\0' || args->productId[0] == '\0')
-                argp_error(state, "Device ID, Secret, and Product ID are required");
+                argp_error(state, "Error: Device ID, Secret, and Product ID are required");
+                
 
             if (is_empty_string(args->deviceId) || is_empty_string(args->deviceSecret) || is_empty_string(args->productId))
                 argp_error(state, "Arguments cannot be empty or whitespace only");

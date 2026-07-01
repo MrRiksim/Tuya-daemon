@@ -1,16 +1,28 @@
-SRC_DIR := src
-LIB_DIR := libraries
+include $(TOPDIR)/rules.mk
 
-all: src lib
+PKG_NAME:=tuya-esp-controller
+PKG_RELEASE:=1
+PKG_VERSION:=1.0.0
 
-src: lib
-	$(MAKE) -C $(SRC_DIR)
+include $(INCLUDE_DIR)/package.mk
 
-lib:
-	$(MAKE) -C $(LIB_DIR)
+define Package/tuya-esp-controller
+	CATEGORY:=Base system
+	TITLE:=tuya-esp-controller
+	DEPENDS:=+libblobmsg-json +libubox +libubus +libuci +tuya-iot-core-sdk
+endef
 
-clean:
-	$(MAKE) -C $(SRC_DIR) clean
-	$(MAKE) -C $(LIB_DIR) clean
+define Package/tuya-esp-controller/description
+	A middleman between the esp controller program and Tuya Cloud
+endef
 
-.PHONY: all src lib clean
+define Package/tuya-esp-controller/install
+	$(INSTALL_DIR) $(1)/usr/bin
+	$(INSTALL_DIR) $(1)/etc/config
+	$(INSTALL_DIR) $(1)/etc/init.d
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/tuya-esp-controller $(1)/usr/bin
+	$(INSTALL_CONF) ./files/tuya-esp-controller.config $(1)/etc/config/tuya-esp-controller
+	$(INSTALL_BIN) ./files/tuya-esp-controller.init $(1)/etc/init.d/tuya-esp-controller
+endef
+
+$(eval $(call BuildPackage,tuya-esp-controller))

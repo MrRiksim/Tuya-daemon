@@ -4,14 +4,9 @@
 #include <argp.h>
 
 #include "types.h"
-#include "error_codes.h"
-#include "sysutils.h"
 #include "tuyautils.h"
-#include "jsonutils.h"
 #include "logger.h"
 #include "argutils.h"
-
-#define SEND_PERIOD_SEC 60
 
 // --- Signal handling ---
 static int term_flag = 0;
@@ -42,7 +37,7 @@ int main(int argc, char *argv[]) {
     signal(SIGTERM, sig_handler);
     signal(SIGQUIT, sig_handler);
 
-    log_init("tuya_daemon", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL0);
+    log_init("tuya-esp-controller", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL0);
 
     struct arguments args = {0};
     argp_parse(&argp, argc, argv, 0, 0, &args);
@@ -58,42 +53,12 @@ int main(int argc, char *argv[]) {
     tuya_mqtt_context_t client;
     int ret = tuya_connect(&client, args.deviceId, args.deviceSecret);
     if (ret != 0) {
-        log_e("Couldn't connect to tuya, stopping daemon\n");
+        log_e("Couldn't connect to tuya, stopping daemon");
         return 1;
     }
 
-    time_t last_send = 0;
-
     do {
         tuya_mqtt_loop(&client);
-
-        time_t now = time(NULL);
-
-        if (now - last_send < SEND_PERIOD_SEC || term_flag)
-            continue;
-
-        last_send = now;
-
-        MemoryInfo mem;
-        int uptime = 0;
-        NetworkInfo nets[MAX_INTERFACES]; int net_count;
-        float usage;
-
-        int retu = handle_info_gather(&mem, &uptime, &usage, nets, &net_count);
-        if (retu != 0)
-            continue;
-
-        char *json_str = create_json_string(mem, uptime, nets, net_count, usage);
-        if (!json_str) {
-            log_e("Error creating JSON string");
-            continue;
-        }
-
-        retu = tuyalink_thing_property_report(&client, args.deviceId, json_str);
-        if (!retu)
-            log_e("Error sending data to Tuya");
-
-        free(json_str);
     } while (!term_flag);
 
     tuya_mqtt_disconnect(&client);
